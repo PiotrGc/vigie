@@ -1,0 +1,24 @@
+# vigie
+
+Le tableau de bord de mon [homelab](https://github.com/PiotrGc/homelab), dans le terminal. On y voit l'état des conteneurs, les alertes en cours, les cibles Prometheus avec quelques chiffres clés, et les relances du jour de mon app [Candidatures](https://github.com/PiotrGc/candidatures). Écrit en Go avec [Bubble Tea](https://github.com/charmbracelet/bubbletea).
+
+vigie est **en lecture seule**, et il n'ouvre **aucun port** de plus sur le PC. Il lit Prometheus par l'API de Grafana, derrière le reverse proxy déjà en place, avec un jeton qui n'a que le droit de lire. Pour les conteneurs, il lance une seule commande `docker ps`, et aucun conteneur ne reçoit le socket Docker.
+
+## État
+- [x] **V0.0** : `vigie -demo` démarre aux couleurs du thème, et un test vérifie que le contraste de chaque couleur atteint le niveau AA du WCAG.
+- [ ] **V0.1** : la grille de 4 panneaux, en démo
+- [ ] **V0.2** : les vrais conteneurs
+- [ ] **V0.3** : les cibles et les chiffres de Prometheus, par Grafana
+- [ ] **V0.4** : les alertes et le détail d'un panneau
+- [ ] **V0.5** : les relances du jour de l'app Candidatures
+- [ ] **V0.6** : le thème clair
+- [ ] **V1.0** : le GIF, la CI et la release
+
+## Construire et lancer
+Go n'est pas installé sur ma machine : `scripts/go.sh` lance chaque commande dans l'image officielle `golang`, épinglée par son digest.
+
+```sh
+bash scripts/go.sh go test ./...                                    # les tests
+bash scripts/go.sh go build -trimpath -ldflags="-s -w" -o vigie .   # un binaire statique
+./vigie -demo                                                       # q pour quitter
+```

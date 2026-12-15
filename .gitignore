@@ -1,0 +1,5 @@
+# Le binaire construit par « go build -o vigie . »
+/vigie
+# Les secrets ne vivent jamais ici : ils sont dans le coffre. Garde-fou au cas où.
+.env
+*.jeton
