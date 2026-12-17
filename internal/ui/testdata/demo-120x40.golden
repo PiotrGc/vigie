@@ -1,0 +1,40 @@
+vigie · démo · mis à jour à 10:00:00                                                                                    
+╭──────────────────────────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
+│ Conteneurs · 7/9                                         ││ Cibles et chiffres · 6/7                                 │
+│ ● alertmanager   Up 3 days                               ││ CPU            12 %                                      │
+│ ● caddy          Up 3 days (healthy)                     ││ Mémoire        41 %                                      │
+│ ● candidatures   Up 3 days (healthy)                     ││ Disque /home   63 %                                      │
+│ ● grafana        Up 3 days                               ││ Requêtes HTTP  0,0 /s                                    │
+│ ● kv-go          Up 3 days                               ││                                                          │
+│ ● node-exporter  Up 3 days                               ││ ● alertmanager                                           │
+│ ● ntfy           Up 8 seconds (health: starting)         ││ ● caddy                                                  │
+│ ● prometheus     Up 3 days                               ││ ● candidatures                                           │
+│ ● serveur-http   Exited (2) 4 seconds ago                ││ ● kv-go                                                  │
+│                                                          ││ ● node                                                   │
+│                                                          ││ ● prometheus                                             │
+│                                                          ││ ● serveur-http · tombée                                  │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
+│ Alertes · 1                                              ││ Relances du jour · 3                                     │
+│ ▲ ServiceTombe · critique · depuis 4 s                   ││ ◆ Atelier Nord                                           │
+│                                                          ││ ◆ Brume Cloud                                            │
+│                                                          ││ ◆ Société Exemple                                        │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
+tab panneau suivant · r rafraîchir · q quitter                                                                          

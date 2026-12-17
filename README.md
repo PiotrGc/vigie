@@ -6,7 +6,7 @@ vigie est **en lecture seule**, et il n'ouvre **aucun port** de plus sur le PC. 
 
 ## État
 - [x] **V0.0** : `vigie -demo` démarre aux couleurs du thème, et un test vérifie que le contraste de chaque couleur atteint le niveau AA du WCAG.
-- [ ] **V0.1** : la grille de 4 panneaux, en démo
+- [x] **V0.1** : la grille de 4 panneaux en démo, avec des données fictives (une panne de serveur-http arrive au bout de 6 s, pour le GIF)
 - [ ] **V0.2** : les vrais conteneurs
 - [ ] **V0.3** : les cibles et les chiffres de Prometheus, par Grafana
 - [ ] **V0.4** : les alertes et le détail d'un panneau
