@@ -1,14 +1,16 @@
 // vigie : un tableau de bord du homelab dans le terminal, en lecture seule.
-// Ce fichier lit les options de la ligne de commande et lance la boucle de Bubble Tea ; tout l'écran est dans
-// internal/ui, les couleurs dans internal/theme.
-// V0.2 : en mode réel, seuls les conteneurs sont lus ; Prometheus, les alertes et les relances suivent.
+// Ce fichier lit les options de la ligne de commande, assemble la source des données (la démo ou le vrai homelab)
+// et lance la boucle de Bubble Tea ; tout l'écran est dans internal/ui, les couleurs dans internal/theme.
+// V0.3 : en mode réel, les conteneurs (docker ps) et Prometheus (par Grafana) ; les alertes et les relances suivent.
 package main
 
 import (
 	"context"
 	"flag"
 	"fmt"
+	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -16,11 +18,16 @@ import (
 	demodata "github.com/PiotrGc/vigie/internal/demo"
 	"github.com/PiotrGc/vigie/internal/docker"
 	"github.com/PiotrGc/vigie/internal/donnees"
+	"github.com/PiotrGc/vigie/internal/grafana"
 	"github.com/PiotrGc/vigie/internal/ui"
 )
 
 func main() {
 	demo := flag.Bool("demo", false, "afficher des données fictives, sans réseau ni Docker")
+	base := flag.String("grafana", "http://127.0.0.1:8000/grafana", "l'adresse de Grafana derrière Caddy (sur cette machine seulement)")
+	// Le chemin du jeton passe en option, jamais le jeton lui-même : une option se voit dans la liste des processus.
+	jeton := flag.String("jeton-grafana", filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "coffre", "grafana_vigie_jeton"),
+		"le fichier du jeton Grafana, déposé par « coffre deverrouiller »")
 	flag.Parse()
 
 	// La démo avance avec le temps écoulé depuis le lancement (la panne de serveur-http arrive au bout de 6 s),
@@ -28,7 +35,11 @@ func main() {
 	debut := time.Now()
 	source, intervalle := ui.Source(func(t time.Time) donnees.Etat { return demodata.Etat(t, t.Sub(debut)) }), time.Second
 	if !*demo {
-		source, intervalle = lireLeHomelab, 15*time.Second
+		if err := grafana.VerifierBase(*base); err != nil {
+			fmt.Fprintln(os.Stderr, "vigie :", err)
+			os.Exit(2)
+		}
+		source, intervalle = lireLeHomelab(*base, *jeton), 15*time.Second
 	}
 
 	// tea.NewProgram prend la main sur le terminal (mode brut, écran à part) et lance la boucle :
@@ -39,18 +50,32 @@ func main() {
 	}
 }
 
-// lireLeHomelab : la source du mode réel. Chaque partie lit sa source ; si l'une échoue, son panneau affiche
-// l'erreur et les autres continuent.
-func lireLeHomelab(t time.Time) donnees.Etat {
-	e := donnees.Etat{
-		MisAJour:      t,
-		ErrPrometheus: "pas encore branché (V0.3)",
-		ErrAlertes:    "pas encore branché (V0.4)",
-		ErrRelances:   "pas encore branché (V0.5)",
+// lireLeHomelab rend la source du mode réel. Chaque partie lit sa source ; si l'une échoue, son panneau affiche
+// l'erreur et les autres continuent. Le jeton est relu à chaque lecture : après « coffre deverrouiller », vigie
+// le trouve sans être relancé.
+func lireLeHomelab(base, cheminJeton string) ui.Source {
+	// Timeout : aucune requête HTTP ne dure plus de 3 s, même si Grafana ne répond plus.
+	httpClient := &http.Client{Timeout: 3 * time.Second}
+	return func(t time.Time) donnees.Etat {
+		// Toute la lecture tient en 10 s, moins que l'intervalle de 15 s : deux lectures ne se chevauchent pas.
+		ctx, annuler := context.WithTimeout(context.Background(), 10*time.Second)
+		defer annuler()
+		e := donnees.Etat{
+			MisAJour:    t,
+			ErrAlertes:  "pas encore branché (V0.4)",
+			ErrRelances: "pas encore branché (V0.5)",
+		}
+		var err error
+		if e.Conteneurs, err = docker.Lire(ctx); err != nil {
+			e.ErrConteneurs = err.Error()
+		}
+		j, err := grafana.LireJeton(cheminJeton)
+		if err == nil {
+			e.Cibles, e.Chiffres, err = grafana.Client{Base: base, Jeton: j, HTTP: httpClient}.Lire(ctx)
+		}
+		if err != nil {
+			e.ErrPrometheus = err.Error()
+		}
+		return e
 	}
-	var err error
-	if e.Conteneurs, err = docker.Lire(context.Background()); err != nil {
-		e.ErrConteneurs = err.Error()
-	}
-	return e
 }

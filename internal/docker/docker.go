@@ -63,7 +63,9 @@ func Lire(ctx context.Context) ([]donnees.Conteneur, error) {
 	sortie, erreurs := &plafond{max: tailleMax}, &plafond{max: 4096}
 	// exec.CommandContext lance le programme directement, avec ses arguments un par un : pas de shell, donc
 	// aucune chance qu'un texte soit interprété comme une commande.
-	cmd := exec.CommandContext(ctx, Commande, arguments...)
+	// Semgrep signale ici un programme passé par une variable. Faux positif, vérifié : Commande vaut toujours
+	// « docker » (seuls les tests la remplacent par un faux docker) et les arguments sont figés plus haut.
+	cmd := exec.CommandContext(ctx, Commande, arguments...) // nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	cmd.Stdout, cmd.Stderr = sortie, erreurs
 	// WaitDelay : si la commande tuée laisse un processus enfant qui garde la sortie ouverte, Run n'attend pas
 	// plus d'une seconde de plus.
