@@ -20,7 +20,7 @@ vigie · démo · mis à jour à 10:00:00
 ╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
 │ Alertes · 1                                              ││ Relances du jour · 3                                     │
-│ ▲ ServiceTombe · critique · depuis 4 s                   ││ ◆ Atelier Nord                                           │
+│ ▲ ServiceTombe · serveur-http · depuis 4 s               ││ ◆ Atelier Nord                                           │
 │                                                          ││ ◆ Brume Cloud                                            │
 │                                                          ││ ◆ Société Exemple                                        │
 │                                                          ││                                                          │
@@ -37,4 +37,4 @@ vigie · démo · mis à jour à 10:00:00
 │                                                          ││                                                          │
 │                                                          ││                                                          │
 ╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
-tab panneau suivant · r rafraîchir · q quitter                                                                          
+tab panneau suivant · entrée détail · r rafraîchir · q quitter                                                          

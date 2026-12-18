@@ -27,7 +27,7 @@ func Etat(t time.Time, ecoule time.Duration) donnees.Etat {
 		serveur.Etat = "exited"
 		serveur.Statut = fmt.Sprintf("Exited (2) %d seconds ago", int(depuis.Seconds()))
 		requetes = "0,0 /s"
-		alertes = []donnees.Alerte{{Nom: "ServiceTombe", Gravite: "critique", Depuis: t.Add(-depuis)}}
+		alertes = []donnees.Alerte{{Nom: "ServiceTombe", Sujet: "serveur-http", Depuis: t.Add(-depuis)}}
 	}
 
 	return donnees.Etat{

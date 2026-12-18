@@ -4,6 +4,7 @@ package ui
 
 import (
 	"flag"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -84,6 +85,65 @@ func TestTabFaitLeTourDesPanneaux(t *testing.T) {
 		if f := m.(Modele).focus; f != attendu {
 			t.Fatalf("après maj+tab : panneau %d, attendu %d", f, attendu)
 		}
+	}
+}
+
+// touche fabrique l'événement d'une touche spéciale (Entrée, Échap, flèches).
+func touche(code rune) tea.KeyPressMsg { return tea.KeyPressMsg{Code: code} }
+
+func TestEntreeOuvreLeDetailEtEchapRevient(t *testing.T) {
+	var m tea.Model = modeleDemo(80, 24)
+	avant := m.(Modele).View().Content
+	// En 80 × 24, le panneau des conteneurs n'a la place que pour 2 lignes : node-exporter n'y est pas.
+	if strings.Contains(avant, "node-exporter") {
+		t.Fatal("node-exporter ne devrait pas tenir dans la grille en 80 × 24")
+	}
+	m, _ = m.Update(touche(tea.KeyEnter))
+	if c := m.(Modele).View().Content; !strings.Contains(c, "node-exporter") || !strings.Contains(c, "échap retour") {
+		t.Error("le détail devrait montrer tous les conteneurs et la touche Échap")
+	}
+	m, _ = m.Update(touche(tea.KeyEscape))
+	if m.(Modele).View().Content != avant {
+		t.Error("Échap devrait ramener exactement à l'écran d'avant")
+	}
+}
+
+func TestLeDetailDefileSansDepasser(t *testing.T) {
+	var m tea.Model = modeleDemo(80, 24)
+	e := demo.Etat(instant, 10*time.Second)
+	e.Conteneurs = nil
+	for i := range 40 {
+		e.Conteneurs = append(e.Conteneurs, donnees.Conteneur{Nom: fmt.Sprintf("c%02d", i), Etat: "running", Statut: "Up"})
+	}
+	m, _ = m.Update(etatMsg(e))
+	m, _ = m.Update(touche(tea.KeyEnter))
+	for range 100 { // bien plus que nécessaire : le défilement doit s'arrêter sur la dernière ligne
+		m, _ = m.Update(touche(tea.KeyDown))
+	}
+	c := m.(Modele).View().Content
+	if !strings.Contains(c, "c39") || strings.Contains(c, "c00") {
+		t.Error("en bas : c39 doit être visible, c00 caché")
+	}
+	if n := len(strings.Split(c, "\n")); n != 24 {
+		t.Errorf("en bas : %d lignes, attendu 24", n)
+	}
+	// Le titre reste en haut : on défile les lignes, pas le panneau.
+	if !strings.Contains(c, "Conteneurs · 40/40") {
+		t.Error("le titre du panneau doit rester affiché")
+	}
+	// La dernière ligne visible est c39 : le décalage s'arrête au bon endroit, ni avant ni après.
+	if m.(Modele).defile != 40-(24-5) {
+		t.Errorf("décalage %d, attendu %d", m.(Modele).defile, 40-(24-5))
+	}
+	// Tab change de panneau : le décalage repart de zéro (sinon un panneau plus court s'afficherait vide).
+	if mt, _ := m.Update(touche(tea.KeyTab)); mt.(Modele).defile != 0 {
+		t.Error("tab devrait remettre le défilement à zéro")
+	}
+	for range 100 {
+		m, _ = m.Update(touche(tea.KeyUp))
+	}
+	if c := m.(Modele).View().Content; !strings.Contains(c, "c00") {
+		t.Error("en haut : c00 doit être visible")
 	}
 }
 

@@ -72,6 +72,58 @@ func TestLire(t *testing.T) {
 	}
 }
 
+func TestLireAlertes(t *testing.T) {
+	s := fauxGrafana(t, map[string]string{
+		`ALERTS{alertstate="firing"}`: `{"status":"success","data":{"resultType":"vector","result":[
+			{"metric":{"alertname":"ServiceTombe","alertstate":"firing","job":"serveur-http"},"value":[1,"1"]},
+			{"metric":{"alertname":"RelanceCandidature","alertstate":"firing"},"value":[1,"1"]},
+			{"metric":{"alertname":"DisquePresquePlein","alertstate":"firing","mountpoint":"/home","instance":"node-exporter:9100"},"value":[1,"1"]},
+			{"metric":{"alertname":"ServiceTombe","alertstate":"firing","job":"kv-go\u001b[2J"},"value":[1,"1"]}]}}`,
+		// Seules les deux alertes avec « for: » ont une heure de début ; celle de kv-go n'en a pas ici.
+		"ALERTS_FOR_STATE": `{"status":"success","data":{"resultType":"vector","result":[
+			{"metric":{"alertname":"ServiceTombe","job":"serveur-http"},"value":[1,"1765792680"]},
+			{"metric":{"alertname":"DisquePresquePlein","mountpoint":"/home","instance":"node-exporter:9100"},"value":[1,"1765792200"]}]}}`,
+	})
+	as, err := client(s, jetonDeTest).LireAlertes(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	attendu := []string{
+		"DisquePresquePlein|/home|1765792200",
+		"RelanceCandidature||0",
+		"ServiceTombe|kv-go[2J|0",
+		"ServiceTombe|serveur-http|1765792680",
+	}
+	if len(as) != len(attendu) {
+		t.Fatalf("%d alertes, attendu %d : %+v", len(as), len(attendu), as)
+	}
+	for i, a := range as {
+		debut := int64(0)
+		if !a.Depuis.IsZero() {
+			debut = a.Depuis.Unix()
+		}
+		if got := fmt.Sprintf("%s|%s|%d", a.Nom, a.Sujet, debut); got != attendu[i] {
+			t.Errorf("alerte %d : %s, attendu %s", i, got, attendu[i])
+		}
+	}
+}
+
+func TestLireAlertesSansHeuresDeDebut(t *testing.T) {
+	// ALERTS_FOR_STATE en erreur : les alertes s'affichent quand même, sans « depuis ».
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("query") == "ALERTS_FOR_STATE" {
+			w.WriteHeader(500)
+			return
+		}
+		fmt.Fprint(w, `{"status":"success","data":{"resultType":"vector","result":[{"metric":{"alertname":"ServiceTombe","job":"caddy"},"value":[1,"1"]}]}}`)
+	}))
+	defer s.Close()
+	as, err := client(s, jetonDeTest).LireAlertes(context.Background())
+	if err != nil || len(as) != 1 || !as[0].Depuis.IsZero() {
+		t.Errorf("alertes %+v, erreur %v", as, err)
+	}
+}
+
 // Chaque cas d'erreur rend une erreur claire, et le jeton n'apparaît dans aucun message.
 func TestLesErreursNeMontrentJamaisLeJeton(t *testing.T) {
 	enorme := `{"status":"success","data":{"resultType":"vector","result":[]},"x":"` + strings.Repeat("a", 1<<20) + `"}`

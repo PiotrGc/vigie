@@ -36,6 +36,8 @@ type Modele struct {
 	etat             donnees.Etat  // la dernière lecture
 	charge           bool          // faux tant que la première lecture n'est pas arrivée
 	focus            int           // le panneau actif, de 0 à nbPanneaux-1
+	detail           bool          // vrai : le panneau actif prend tout l'écran (Entrée), Échap pour revenir
+	defile           int           // en détail : le nombre de lignes cachées en haut (↑ ↓ pour défiler)
 	largeur, hauteur int           // la taille du terminal, en cellules ; 0 tant que Bubble Tea ne l'a pas donnée
 	p                theme.Palette // les couleurs, toutes prises dans le thème
 }
@@ -78,15 +80,34 @@ func (m Modele) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "q", "ctrl+c":
 			return m, tea.Quit
 		case "tab":
-			m.focus = (m.focus + 1) % nbPanneaux
+			m.focus, m.defile = (m.focus+1)%nbPanneaux, 0
 		case "shift+tab":
 			// + nbPanneaux avant le modulo : en Go, -1 % 4 vaut -1, pas 3.
-			m.focus = (m.focus + nbPanneaux - 1) % nbPanneaux
+			m.focus, m.defile = (m.focus+nbPanneaux-1)%nbPanneaux, 0
 		case "r":
 			return m, m.lire()
+		case "enter":
+			m.detail, m.defile = !m.detail, 0
+		case "esc":
+			m.detail, m.defile = false, 0
+		case "down", "j":
+			if m.detail {
+				m.defile = min(m.defile+1, m.defileMax())
+			}
+		case "up", "k":
+			if m.detail {
+				m.defile = max(m.defile-1, 0)
+			}
 		}
 	}
 	return m, nil
+}
+
+// defileMax : le plus grand décalage utile en détail, pour que la dernière ligne reste en bas de l'écran.
+// Place pour les lignes : la hauteur, moins l'en-tête et la barre des touches (2), le cadre (2) et le titre (1).
+func (m Modele) defileMax() int {
+	_, lignes := m.contenu(m.focus)
+	return max(len(lignes)-(m.hauteur-5), 0)
 }
 
 // View rend l'écran dessiné par vue.go, en plein écran et sur le fond du thème.

@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/PiotrGc/vigie/internal/donnees"
 )
@@ -203,4 +204,55 @@ func (c Client) Lire(ctx context.Context) ([]donnees.Cible, []donnees.Chiffre, e
 		cs = append(cs, donnees.Chiffre{Nom: ch.nom, Valeur: valeur})
 	}
 	return cibles, cs, nil
+}
+
+// LireAlertes rend les alertes qui sonnent, triées par nom puis par sujet. Deux requêtes :
+//   - ALERTS{alertstate="firing"} : une série par alerte en cours (Prometheus l'écrit tout seul) ;
+//   - ALERTS_FOR_STATE : l'heure où chacune est devenue active (sa valeur, en secondes Unix). Prometheus ne
+//     l'écrit que pour les règles qui ont un « for: » : sans elle, l'alerte s'affiche sans « depuis ».
+//
+// La deuxième requête peut échouer sans gêner la première.
+func (c Client) LireAlertes(ctx context.Context) ([]donnees.Alerte, error) {
+	actives, err := c.Requete(ctx, `ALERTS{alertstate="firing"}`)
+	if err != nil {
+		return nil, err
+	}
+	debuts := map[string]time.Time{}
+	if es, err := c.Requete(ctx, "ALERTS_FOR_STATE"); err == nil {
+		for _, e := range es {
+			debuts[cleAlerte(e.Etiquettes)] = time.Unix(int64(e.Valeur), 0)
+		}
+	}
+	var as []donnees.Alerte
+	for _, e := range actives {
+		as = append(as, donnees.Alerte{
+			Nom:    donnees.Nettoyer(e.Etiquettes["alertname"]),
+			Sujet:  donnees.Nettoyer(sujet(e.Etiquettes)),
+			Depuis: debuts[cleAlerte(e.Etiquettes)],
+		})
+	}
+	sort.Slice(as, func(i, j int) bool {
+		if as[i].Nom != as[j].Nom {
+			return as[i].Nom < as[j].Nom
+		}
+		return as[i].Sujet < as[j].Sujet
+	})
+	return as, nil
+}
+
+// sujet : ce sur quoi porte l'alerte, d'après ses étiquettes : le service (job), sinon le disque (mountpoint),
+// sinon l'instance. Vide pour une alerte globale (RelanceCandidature).
+func sujet(etiquettes map[string]string) string {
+	for _, cle := range []string{"job", "mountpoint", "instance"} {
+		if v := etiquettes[cle]; v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// cleAlerte relie une série d'ALERTS à la série d'ALERTS_FOR_STATE de la même alerte. Le caractère nul ne peut
+// apparaître dans aucune étiquette : « ab » + « c » ne se confond pas avec « a » + « bc ».
+func cleAlerte(etiquettes map[string]string) string {
+	return etiquettes["alertname"] + "\x00" + sujet(etiquettes)
 }

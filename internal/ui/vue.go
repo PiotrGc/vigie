@@ -30,21 +30,25 @@ func (m Modele) rendu() string {
 	// Une ligne d'en-tête, une ligne de touches, la grille prend tout le reste.
 	h := m.hauteur - 2
 	var grille string
-	if m.largeur >= largeurGrille {
+	switch {
+	case m.detail:
+		// Le détail : le panneau actif seul, sur toute la place, à partir de la ligne défilée.
+		grille = m.panneau(m.focus, m.largeur, h, m.defile)
+	case m.largeur >= largeurGrille:
 		l1, h1 := m.largeur/2, h/2
 		l2, h2 := m.largeur-l1, h-h1 // le reste des divisions va à droite et en bas : rien ne dépasse
 		grille = lipgloss.JoinVertical(lipgloss.Left,
-			lipgloss.JoinHorizontal(lipgloss.Top, m.panneau(0, l1, h1), m.panneau(1, l2, h1)),
-			lipgloss.JoinHorizontal(lipgloss.Top, m.panneau(2, l1, h2), m.panneau(3, l2, h2)),
+			lipgloss.JoinHorizontal(lipgloss.Top, m.panneau(0, l1, h1, 0), m.panneau(1, l2, h1, 0)),
+			lipgloss.JoinHorizontal(lipgloss.Top, m.panneau(2, l1, h2, 0), m.panneau(3, l2, h2, 0)),
 		)
-	} else {
+	default:
 		var p []string
 		for i := range nbPanneaux {
 			hi := h / nbPanneaux
 			if i == nbPanneaux-1 {
 				hi = h - hi*(nbPanneaux-1)
 			}
-			p = append(p, m.panneau(i, m.largeur, hi))
+			p = append(p, m.panneau(i, m.largeur, hi, 0))
 		}
 		grille = lipgloss.JoinVertical(lipgloss.Left, p...)
 	}
@@ -70,15 +74,21 @@ func (m Modele) entete() string {
 	return ansi.Truncate(ligne, m.largeur, "…")
 }
 
-// pied : la barre des touches.
+// pied : la barre des touches, différente en détail.
 func (m Modele) pied() string {
-	return ansi.Truncate(m.style(m.p.TexteSecondaire).Render("tab panneau suivant · r rafraîchir · q quitter"), m.largeur, "…")
+	touches := "tab panneau suivant · entrée détail · r rafraîchir · q quitter"
+	if m.detail {
+		touches = "↑ ↓ défiler · échap retour · q quitter"
+	}
+	return ansi.Truncate(m.style(m.p.TexteSecondaire).Render(touches), m.largeur, "…")
 }
 
-// panneau dessine le panneau i dans un cadre de largeur × hauteur cellules exactement. Le cadre du panneau actif
-// prend la couleur d'accent : c'est la seule chose qui ressort à l'écran.
-func (m Modele) panneau(i, largeur, hauteur int) string {
+// panneau dessine le panneau i dans un cadre de largeur × hauteur cellules exactement, à partir de sa ligne debut
+// (0 dans la grille ; le défilement en détail). Le cadre du panneau actif prend la couleur d'accent : c'est la
+// seule chose qui ressort à l'écran.
+func (m Modele) panneau(i, largeur, hauteur, debut int) string {
 	titre, lignes := m.contenu(i)
+	lignes = lignes[min(debut, len(lignes)):]
 	couleurCadre, couleurTitre := m.p.Filet, m.p.Texte
 	if i == m.focus {
 		couleurCadre, couleurTitre = m.p.Accent, m.p.Accent
@@ -132,11 +142,15 @@ func (m Modele) contenu(i int) (string, []string) {
 	case 2:
 		titre, erreur = fmt.Sprintf("Alertes · %d", len(e.Alertes)), e.ErrAlertes
 		for _, a := range e.Alertes {
-			n := donnees.Attention
-			if a.Gravite == "critique" {
-				n = donnees.Erreur
+			// Toutes en orange : une alerte dit « regarde ça ». Le rouge reste au conteneur ou à la cible tombés.
+			details := ""
+			if a.Sujet != "" {
+				details += " · " + a.Sujet
 			}
-			lignes = append(lignes, m.style(m.couleur(n)).Render("▲ "+a.Nom)+m.style(m.p.TexteSecondaire).Render(" · "+a.Gravite+" · depuis "+duree(e.MisAJour.Sub(a.Depuis))))
+			if !a.Depuis.IsZero() {
+				details += " · depuis " + duree(e.MisAJour.Sub(a.Depuis))
+			}
+			lignes = append(lignes, m.style(m.p.Attention).Render("▲ "+a.Nom)+m.style(m.p.TexteSecondaire).Render(details))
 		}
 		if len(e.Alertes) == 0 && erreur == "" {
 			lignes = append(lignes, m.style(m.p.OK).Render("Aucune alerte en cours"))

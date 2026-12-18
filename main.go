@@ -1,7 +1,7 @@
 // vigie : un tableau de bord du homelab dans le terminal, en lecture seule.
 // Ce fichier lit les options de la ligne de commande, assemble la source des données (la démo ou le vrai homelab)
 // et lance la boucle de Bubble Tea ; tout l'écran est dans internal/ui, les couleurs dans internal/theme.
-// V0.3 : en mode réel, les conteneurs (docker ps) et Prometheus (par Grafana) ; les alertes et les relances suivent.
+// V0.4 : en mode réel, les conteneurs (docker ps), Prometheus et les alertes (par Grafana) ; les relances suivent.
 package main
 
 import (
@@ -60,21 +60,23 @@ func lireLeHomelab(base, cheminJeton string) ui.Source {
 		// Toute la lecture tient en 10 s, moins que l'intervalle de 15 s : deux lectures ne se chevauchent pas.
 		ctx, annuler := context.WithTimeout(context.Background(), 10*time.Second)
 		defer annuler()
-		e := donnees.Etat{
-			MisAJour:    t,
-			ErrAlertes:  "pas encore branché (V0.4)",
-			ErrRelances: "pas encore branché (V0.5)",
-		}
+		e := donnees.Etat{MisAJour: t, ErrRelances: "pas encore branché (V0.5)"}
 		var err error
 		if e.Conteneurs, err = docker.Lire(ctx); err != nil {
 			e.ErrConteneurs = err.Error()
 		}
 		j, err := grafana.LireJeton(cheminJeton)
-		if err == nil {
-			e.Cibles, e.Chiffres, err = grafana.Client{Base: base, Jeton: j, HTTP: httpClient}.Lire(ctx)
-		}
 		if err != nil {
+			// Sans jeton, ni Prometheus ni les alertes : les deux panneaux disent pourquoi.
+			e.ErrPrometheus, e.ErrAlertes = err.Error(), err.Error()
+			return e
+		}
+		g := grafana.Client{Base: base, Jeton: j, HTTP: httpClient}
+		if e.Cibles, e.Chiffres, err = g.Lire(ctx); err != nil {
 			e.ErrPrometheus = err.Error()
+		}
+		if e.Alertes, err = g.LireAlertes(ctx); err != nil {
+			e.ErrAlertes = err.Error()
 		}
 		return e
 	}

@@ -55,10 +55,11 @@ type Chiffre struct {
 	Nom, Valeur string
 }
 
-// Alerte : une alerte en cours, avec sa gravité et l'heure où elle a commencé.
+// Alerte : une alerte en cours. Les règles du homelab n'ont pas de gravité : le sujet (le service ou le disque
+// concerné) dit davantage.
 type Alerte struct {
-	Nom, Gravite string
-	Depuis       time.Time
+	Nom, Sujet string    // « ServiceTombe », « serveur-http »
+	Depuis     time.Time // zéro si Prometheus ne le donne pas (règle sans « for »)
 }
 
 // Relance : une candidature à relancer aujourd'hui (seulement l'entreprise : rien d'autre ne sort de l'app).
