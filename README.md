@@ -4,6 +4,20 @@ Le tableau de bord de mon [homelab](https://github.com/PiotrGc/homelab), dans le
 
 vigie est **en lecture seule**, et il n'ouvre **aucun port** de plus sur le PC. Il lit Prometheus par l'API de Grafana, derrière le reverse proxy déjà en place, avec un jeton qui n'a que le droit de lire. Pour les conteneurs, il lance une seule commande `docker ps`, et aucun conteneur ne reçoit le socket Docker.
 
+```mermaid
+flowchart LR
+    vigie["vigie<br/>Go + Bubble Tea<br/>lecture seule"] -- "docker ps, sans shell<br/>délai 3 s, 1 Mo max" --> docker["Docker rootless"]
+    vigie -- "jeton d'un compte Viewer" --> caddy["Caddy"]
+    caddy --> grafana["API de Grafana"]
+    grafana --> prom["Prometheus"]
+```
+
+## Ce que j'ai appris
+- Construire une interface de terminal avec Bubble Tea : un état, des messages, une vue qui se redessine.
+- Lire Prometheus sans ouvrir de port : passer par l'API de Grafana derrière le reverse proxy, avec un jeton qui ne peut que lire.
+- Lancer une commande système sans risque : un `docker ps` figé, sans shell, avec un délai et une sortie limitée.
+- Vérifier l'accessibilité par un test : chaque couleur du thème atteint le contraste AA du WCAG.
+
 ## État
 - [x] **V0.0** : `vigie -demo` démarre aux couleurs du thème, et un test vérifie que le contraste de chaque couleur atteint le niveau AA du WCAG.
 - [x] **V0.1** : la grille de 4 panneaux en démo, avec des données fictives (une panne de serveur-http arrive au bout de 6 s, pour le GIF)
