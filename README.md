@@ -2,6 +2,8 @@
 
 Le tableau de bord de mon [homelab](https://github.com/PiotrGc/homelab), dans le terminal. On y voit l'état des conteneurs, les alertes en cours, les cibles Prometheus avec quelques chiffres clés, et les relances du jour de mon app [Candidatures](https://github.com/PiotrGc/candidatures). Écrit en Go avec [Bubble Tea](https://github.com/charmbracelet/bubbletea).
 
+![vigie en mode démo : la grille, puis serveur-http qui tombe, et le détail des alertes](docs/demo.gif)
+
 vigie est **en lecture seule**, et il n'ouvre **aucun port** de plus sur le PC. Il lit Prometheus par l'API de Grafana, derrière le reverse proxy déjà en place, avec un jeton qui n'a que le droit de lire. Pour les conteneurs, il lance une seule commande `docker ps`, et aucun conteneur ne reçoit le socket Docker.
 
 ```mermaid
@@ -29,6 +31,15 @@ flowchart LR
 - [x] **V0.6** : le thème clair de la DA, choisi selon le fond du terminal (`-theme auto`, par défaut) ou forcé (`-theme clair`, `-theme sombre`), contraste AA vérifié pour les deux
 - [ ] **V1.0** : le GIF, la CI et la release
 
+## Installer
+Le binaire Linux (amd64, statique : rien d'autre à installer) est publié à chaque version, avec son empreinte :
+
+```sh
+gh release download --repo PiotrGc/vigie --pattern 'vigie-linux-amd64*'
+sha256sum -c vigie-linux-amd64.sha256      # doit afficher « OK »
+chmod +x vigie-linux-amd64 && ./vigie-linux-amd64 -demo
+```
+
 ## Construire et lancer
 Go n'est pas installé sur ma machine : `scripts/go.sh` lance chaque commande dans l'image officielle `golang`, épinglée par son digest.
 
@@ -37,6 +48,8 @@ bash scripts/go.sh go test ./...                                    # les tests
 bash scripts/go.sh go build -trimpath -ldflags="-s -w" -o vigie .   # un binaire statique
 ./vigie -demo                                                       # q pour quitter
 ```
+
+Le GIF se refait avec [vhs](https://github.com/charmbracelet/vhs) : la commande est en tête de `demo.tape`.
 
 ## Les jetons
 Sans `-demo`, vigie lit deux jetons dans le dossier en mémoire du [coffre](https://github.com/PiotrGc/coffre) (`$XDG_RUNTIME_DIR/coffre/`, rempli par `coffre deverrouiller`). Ils ne passent jamais en argument ni en variable d'environnement, et n'apparaissent dans aucun message d'erreur.

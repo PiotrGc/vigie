@@ -1,0 +1,61 @@
+# La CI de vigie.
+#   - À chaque push et pull request : format, go vet, tests (avec le détecteur de concurrence) et construction.
+#   - Sur une étiquette v* (v1.0.0…) : en plus, le binaire Linux statique et son empreinte SHA-256, publiés dans
+#     une release GitHub.
+# Les actions sont épinglées par leur SHA (une étiquette peut être déplacée, un SHA non), avec leur version en
+# commentaire. Mêmes versions que dans le dépôt candidatures.
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+# Par défaut, le jeton de la CI ne peut que lire le dépôt. Seul le job « release » reçoit le droit d'écrire.
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # le jeton n'est pas gardé dans .git : aucune étape suivante n'en a besoin
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod # la version de Go vient de go.mod : une seule source de vérité
+      - name: Format
+        run: test -z "$(gofmt -l .)"
+      - name: go vet
+        run: go vet ./...
+      # -race demande cgo : il est actif par défaut sur la machine de la CI (pas dans scripts/go.sh, qui le coupe).
+      - name: Tests
+        run: go test -race -count=1 ./...
+      - name: Construction
+        run: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o vigie .
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # créer la release et y joindre le binaire
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Binaire Linux statique et son empreinte
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o vigie-linux-amd64 .
+          sha256sum vigie-linux-amd64 > vigie-linux-amd64.sha256
+      # gh est déjà installé sur les machines de GitHub. Le nom de l'étiquette passe par une variable
+      # d'environnement, jamais par ${{ }} dans le script : rien de ce qui vient du dépôt n'est interprété en shell.
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" vigie-linux-amd64 vigie-linux-amd64.sha256 --title "$GITHUB_REF_NAME" --generate-notes
