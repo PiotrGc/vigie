@@ -1,7 +1,8 @@
 // vigie : un tableau de bord du homelab dans le terminal, en lecture seule.
 // Ce fichier lit les options de la ligne de commande, assemble la source des données (la démo ou le vrai homelab)
 // et lance la boucle de Bubble Tea ; tout l'écran est dans internal/ui, les couleurs dans internal/theme.
-// V0.4 : en mode réel, les conteneurs (docker ps), Prometheus et les alertes (par Grafana) ; les relances suivent.
+// Mode réel : les conteneurs (docker ps), Prometheus et les alertes (par Grafana), les relances (par l'app
+// Candidatures). Aucun port nouveau : tout passe par Caddy, sur 127.0.0.1.
 package main
 
 import (
@@ -15,6 +16,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/PiotrGc/vigie/internal/candidatures"
 	demodata "github.com/PiotrGc/vigie/internal/demo"
 	"github.com/PiotrGc/vigie/internal/docker"
 	"github.com/PiotrGc/vigie/internal/donnees"
@@ -22,12 +24,18 @@ import (
 	"github.com/PiotrGc/vigie/internal/ui"
 )
 
+// adresseRelances : la route de l'app Candidatures, derrière Caddy (le port 8001 est déjà ouvert, sur 127.0.0.1).
+const adresseRelances = "http://127.0.0.1:8001/api/relances"
+
 func main() {
+	coffre := filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "coffre")
 	demo := flag.Bool("demo", false, "afficher des données fictives, sans réseau ni Docker")
 	base := flag.String("grafana", "http://127.0.0.1:8000/grafana", "l'adresse de Grafana derrière Caddy (sur cette machine seulement)")
-	// Le chemin du jeton passe en option, jamais le jeton lui-même : une option se voit dans la liste des processus.
-	jeton := flag.String("jeton-grafana", filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "coffre", "grafana_vigie_jeton"),
+	// Le chemin des jetons passe en option, jamais un jeton lui-même : une option se voit dans la liste des processus.
+	jetonGrafana := flag.String("jeton-grafana", filepath.Join(coffre, "grafana_vigie_jeton"),
 		"le fichier du jeton Grafana, déposé par « coffre deverrouiller »")
+	jetonCandidatures := flag.String("jeton-candidatures", filepath.Join(coffre, "candidatures_vigie_jeton"),
+		"le fichier du jeton de l'app Candidatures, déposé par « coffre deverrouiller »")
 	flag.Parse()
 
 	// La démo avance avec le temps écoulé depuis le lancement (la panne de serveur-http arrive au bout de 6 s),
@@ -39,7 +47,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "vigie :", err)
 			os.Exit(2)
 		}
-		source, intervalle = lireLeHomelab(*base, *jeton), 15*time.Second
+		source, intervalle = lireLeHomelab(*base, *jetonGrafana, *jetonCandidatures), 15*time.Second
 	}
 
 	// tea.NewProgram prend la main sur le terminal (mode brut, écran à part) et lance la boucle :
@@ -51,32 +59,41 @@ func main() {
 }
 
 // lireLeHomelab rend la source du mode réel. Chaque partie lit sa source ; si l'une échoue, son panneau affiche
-// l'erreur et les autres continuent. Le jeton est relu à chaque lecture : après « coffre deverrouiller », vigie
-// le trouve sans être relancé.
-func lireLeHomelab(base, cheminJeton string) ui.Source {
-	// Timeout : aucune requête HTTP ne dure plus de 3 s, même si Grafana ne répond plus.
+// l'erreur et les autres continuent. Les jetons sont relus à chaque lecture : après « coffre deverrouiller »,
+// vigie les trouve sans être relancé.
+func lireLeHomelab(base, cheminJetonGrafana, cheminJetonCandidatures string) ui.Source {
+	// Timeout : aucune requête HTTP ne dure plus de 3 s, même si Grafana ou l'app ne répondent plus.
 	httpClient := &http.Client{Timeout: 3 * time.Second}
 	return func(t time.Time) donnees.Etat {
 		// Toute la lecture tient en 10 s, moins que l'intervalle de 15 s : deux lectures ne se chevauchent pas.
 		ctx, annuler := context.WithTimeout(context.Background(), 10*time.Second)
 		defer annuler()
-		e := donnees.Etat{MisAJour: t, ErrRelances: "pas encore branché (V0.5)"}
+		e := donnees.Etat{MisAJour: t}
 		var err error
 		if e.Conteneurs, err = docker.Lire(ctx); err != nil {
 			e.ErrConteneurs = err.Error()
 		}
-		j, err := grafana.LireJeton(cheminJeton)
-		if err != nil {
+
+		if j, err := grafana.LireJeton(cheminJetonGrafana); err != nil {
 			// Sans jeton, ni Prometheus ni les alertes : les deux panneaux disent pourquoi.
 			e.ErrPrometheus, e.ErrAlertes = err.Error(), err.Error()
-			return e
+		} else {
+			g := grafana.Client{Base: base, Jeton: j, HTTP: httpClient}
+			if e.Cibles, e.Chiffres, err = g.Lire(ctx); err != nil {
+				e.ErrPrometheus = err.Error()
+			}
+			if e.Alertes, err = g.LireAlertes(ctx); err != nil {
+				e.ErrAlertes = err.Error()
+			}
 		}
-		g := grafana.Client{Base: base, Jeton: j, HTTP: httpClient}
-		if e.Cibles, e.Chiffres, err = g.Lire(ctx); err != nil {
-			e.ErrPrometheus = err.Error()
+
+		// LireJeton sert aux deux jetons : un fichier du coffre, une ligne de caractères visibles.
+		j, err := grafana.LireJeton(cheminJetonCandidatures)
+		if err == nil {
+			e.Relances, err = candidatures.Lire(ctx, httpClient, adresseRelances, j)
 		}
-		if e.Alertes, err = g.LireAlertes(ctx); err != nil {
-			e.ErrAlertes = err.Error()
+		if err != nil {
+			e.ErrRelances = err.Error()
 		}
 		return e
 	}

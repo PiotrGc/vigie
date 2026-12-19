@@ -10,6 +10,7 @@ flowchart LR
     vigie -- "jeton d'un compte Viewer" --> caddy["Caddy"]
     caddy --> grafana["API de Grafana"]
     grafana --> prom["Prometheus"]
+    caddy -- "jeton de vigie" --> app["App Candidatures<br/>GET /api/relances"]
 ```
 
 ## Ce que j'ai appris
@@ -36,3 +37,11 @@ bash scripts/go.sh go test ./...                                    # les tests
 bash scripts/go.sh go build -trimpath -ldflags="-s -w" -o vigie .   # un binaire statique
 ./vigie -demo                                                       # q pour quitter
 ```
+
+## Les jetons
+Sans `-demo`, vigie lit deux jetons dans le dossier en mémoire du [coffre](https://github.com/PiotrGc/coffre) (`$XDG_RUNTIME_DIR/coffre/`, rempli par `coffre deverrouiller`). Ils ne passent jamais en argument ni en variable d'environnement, et n'apparaissent dans aucun message d'erreur.
+
+- **`grafana_vigie_jeton`** : le jeton d'un compte de service Grafana au rôle **Viewer** (il ne peut que lire). Dans Grafana : Administration → Comptes de service → `vigie`, rôle Viewer → créer un jeton (`glsa_…`, affiché une seule fois). Puis `coffre ajouter grafana_vigie_jeton` (`--remplacer` s'il existe déjà) et `coffre deverrouiller`.
+- **`candidatures_vigie_jeton`** : le jeton que l'app Candidatures attend sur `GET /api/relances` (son option `-jeton-vigie`). `coffre generer candidatures_vigie_jeton` le tire au hasard (64 caractères, jamais affichés), et le homelab le donne à l'app.
+
+**Si le volume de Grafana est effacé** (certains vérificateurs du homelab le font exprès, pour tester un démarrage à neuf), le compte de service disparaît avec lui : vigie affiche « jeton refusé par Grafana (401) ». Il suffit de recréer le compte et son jeton comme ci-dessus.
