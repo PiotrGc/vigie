@@ -42,10 +42,10 @@ type Modele struct {
 	p                theme.Palette // les couleurs, toutes prises dans le thème
 }
 
-// Nouveau rend le modèle de départ : demo pour la mention à l'écran, source pour les données, intervalle entre
-// deux lectures.
-func Nouveau(demo bool, source Source, intervalle time.Duration) Modele {
-	return Modele{demo: demo, source: source, intervalle: intervalle, p: theme.Sombre}
+// Nouveau rend le modèle de départ : demo pour la mention à l'écran, p pour les couleurs (theme.Choisir), source
+// pour les données, intervalle entre deux lectures.
+func Nouveau(demo bool, p theme.Palette, source Source, intervalle time.Duration) Modele {
+	return Modele{demo: demo, source: source, intervalle: intervalle, p: p}
 }
 
 // lire rend la commande qui appelle la Source. Une commande est une fonction que Bubble Tea lance dans une

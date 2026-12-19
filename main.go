@@ -15,12 +15,14 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/PiotrGc/vigie/internal/candidatures"
 	demodata "github.com/PiotrGc/vigie/internal/demo"
 	"github.com/PiotrGc/vigie/internal/docker"
 	"github.com/PiotrGc/vigie/internal/donnees"
 	"github.com/PiotrGc/vigie/internal/grafana"
+	"github.com/PiotrGc/vigie/internal/theme"
 	"github.com/PiotrGc/vigie/internal/ui"
 )
 
@@ -36,7 +38,16 @@ func main() {
 		"le fichier du jeton Grafana, déposé par « coffre deverrouiller »")
 	jetonCandidatures := flag.String("jeton-candidatures", filepath.Join(coffre, "candidatures_vigie_jeton"),
 		"le fichier du jeton de l'app Candidatures, déposé par « coffre deverrouiller »")
+	nomTheme := flag.String("theme", "auto", "sombre, clair, ou auto (selon le fond du terminal)")
 	flag.Parse()
+
+	// lipgloss.HasDarkBackground demande au terminal la couleur de son fond (une séquence d'échappement et sa
+	// réponse) ; sans réponse, il suppose un fond sombre. Seulement en « auto ».
+	palette, err := theme.Choisir(*nomTheme, func() bool { return lipgloss.HasDarkBackground(os.Stdin, os.Stdout) })
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "vigie :", err)
+		os.Exit(2)
+	}
 
 	// La démo avance avec le temps écoulé depuis le lancement (la panne de serveur-http arrive au bout de 6 s),
 	// et se relit chaque seconde. Le vrai homelab se relit toutes les 15 s, l'intervalle de mesure de Prometheus.
@@ -52,7 +63,7 @@ func main() {
 
 	// tea.NewProgram prend la main sur le terminal (mode brut, écran à part) et lance la boucle :
 	// événement → Update → View, jusqu'à tea.Quit. Run rend la main quand le programme s'arrête.
-	if _, err := tea.NewProgram(ui.Nouveau(*demo, source, intervalle)).Run(); err != nil {
+	if _, err := tea.NewProgram(ui.Nouveau(*demo, palette, source, intervalle)).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "vigie :", err)
 		os.Exit(1)
 	}

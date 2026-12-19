@@ -15,6 +15,7 @@ import (
 
 	"github.com/PiotrGc/vigie/internal/demo"
 	"github.com/PiotrGc/vigie/internal/donnees"
+	"github.com/PiotrGc/vigie/internal/theme"
 )
 
 // -maj réécrit les fichiers de référence : go test ./internal/ui -maj (puis relire le fichier avant de commiter).
@@ -27,7 +28,7 @@ var instant = time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
 // la panne de serveur-http, pour que l'écran montre les trois couleurs d'état).
 func modeleDemo(largeur, hauteur int) Modele {
 	source := func(t time.Time) donnees.Etat { return demo.Etat(t, 10*time.Second) }
-	var m tea.Model = Nouveau(true, source, time.Second)
+	var m tea.Model = Nouveau(true, theme.Sombre, source, time.Second)
 	m, _ = m.Update(etatMsg(demo.Etat(instant, 10*time.Second)))
 	m, _ = m.Update(tea.WindowSizeMsg{Width: largeur, Height: hauteur})
 	return m.(Modele)
@@ -189,7 +190,7 @@ func TestTerminalTropPetit(t *testing.T) {
 }
 
 func TestAvantLaPremiereLecture(t *testing.T) {
-	var m tea.Model = Nouveau(false, nil, time.Second)
+	var m tea.Model = Nouveau(false, theme.Sombre, nil, time.Second)
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	c := m.(Modele).View().Content
 	if !strings.Contains(c, "lecture…") || strings.Contains(c, "Aucun conteneur") {

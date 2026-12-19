@@ -30,6 +30,32 @@ var Sombre = Palette{
 	OK: "#8FBF9A", Attention: "#D9B26F", Erreur: "#E08A8A",
 }
 
+// Clair : le mode clair de la DA. Fond blanc légèrement froid, Bleu Nuit #272757 en accent (lisible sur fond clair,
+// 13:1), textes en gris bleutés. Les couleurs d'état sont plus foncées qu'en sombre, pour garder 4,5:1 sur le clair.
+var Clair = Palette{
+	Fond: "#F7F8FC", Carte: "#ECEEF5", Filet: "#DCDFEA",
+	Texte: "#1A1A2E", TexteSecondaire: "#5A5A6E", Accent: "#272757",
+	OK: "#2F6B45", Attention: "#8A5A12", Erreur: "#A8323A",
+}
+
+// Choisir rend la palette demandée par l'option -theme : « sombre », « clair », ou « auto », qui suit le fond du
+// terminal. fondSombre n'est appelée qu'en « auto » : elle interroge le terminal, ce qui prend un instant.
+// Erreur pour tout autre nom.
+func Choisir(nom string, fondSombre func() bool) (Palette, error) {
+	switch nom {
+	case "sombre":
+		return Sombre, nil
+	case "clair":
+		return Clair, nil
+	case "auto":
+		if fondSombre() {
+			return Sombre, nil
+		}
+		return Clair, nil
+	}
+	return Palette{}, fmt.Errorf("thème %q inconnu : sombre, clair ou auto", nom)
+}
+
 // Contraste rend le rapport de contraste WCAG 2.x entre deux couleurs « #RRGGBB » : de 1 (identiques) à 21
 // (noir sur blanc). L'ordre des deux couleurs ne compte pas.
 // Erreur si une couleur n'est pas écrite « # » suivi de 6 chiffres hexadécimaux.
