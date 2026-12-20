@@ -29,7 +29,7 @@ flowchart LR
 - [x] **V0.4** : les alertes en cours (avec leur sujet et leur heure de début) et le détail d'un panneau (Entrée, ↑ ↓, Échap)
 - [x] **V0.5** : les relances du jour, lues dans l'app Candidatures (GET /api/relances, jeton du coffre) ; le jeton Grafana se recrée tout seul (homelab V1.10)
 - [x] **V0.6** : le thème clair de la DA, choisi selon le fond du terminal (`-theme auto`, par défaut) ou forcé (`-theme clair`, `-theme sombre`), contraste AA vérifié pour les deux
-- [ ] **V1.0** : le GIF, la CI et la release
+- [x] **V1.0** : le GIF (vhs), la CI (format, vet, tests avec -race, construction) et la release du binaire Linux avec son empreinte SHA-256
 
 ## Installer
 Le binaire Linux (amd64, statique : rien d'autre à installer) est publié à chaque version, avec son empreinte :
