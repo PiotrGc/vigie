@@ -26,7 +26,7 @@ func fausseApp(t *testing.T, code int, corps string) *httptest.Server {
 			return
 		}
 		w.WriteHeader(code)
-		fmt.Fprint(w, corps)
+		fmt.Fprint(w, corps) // nosemgrep: go.lang.security.audit.xss.no-fprintf-to-responsewriter.no-fprintf-to-responsewriter -- faux serveur httptest, corps constant
 	}))
 	t.Cleanup(s.Close)
 	return s
@@ -87,7 +87,7 @@ func TestLesErreurs(t *testing.T) {
 				w.WriteHeader(401)
 			default:
 				w.WriteHeader(c.code)
-				fmt.Fprint(w, c.corps)
+				fmt.Fprint(w, c.corps) // nosemgrep: go.lang.security.audit.xss.no-fprintf-to-responsewriter.no-fprintf-to-responsewriter -- faux serveur httptest, corps constant
 			}
 		}))
 		_, err := lire(s, c.jeton)

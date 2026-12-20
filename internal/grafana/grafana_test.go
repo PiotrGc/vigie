@@ -33,7 +33,7 @@ func fauxGrafana(t *testing.T, reponses map[string]string) *httptest.Server {
 		if !ok {
 			corps = `{"status":"success","data":{"resultType":"vector","result":[]}}`
 		}
-		fmt.Fprint(w, corps)
+		fmt.Fprint(w, corps) // nosemgrep: go.lang.security.audit.xss.no-fprintf-to-responsewriter.no-fprintf-to-responsewriter -- faux serveur httptest, corps constant
 	}))
 	t.Cleanup(s.Close)
 	return s
@@ -148,7 +148,7 @@ func TestLesErreursNeMontrentJamaisLeJeton(t *testing.T) {
 				time.Sleep(time.Second)
 			}
 			w.WriteHeader(c.code)
-			fmt.Fprint(w, c.corps)
+			fmt.Fprint(w, c.corps) // nosemgrep: go.lang.security.audit.xss.no-fprintf-to-responsewriter.no-fprintf-to-responsewriter -- faux serveur httptest, corps constant
 		}))
 		_, err := client(s, jetonDeTest).Requete(context.Background(), "up")
 		s.Close()
