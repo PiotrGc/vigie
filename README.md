@@ -54,7 +54,7 @@ Le GIF se refait avec [vhs](https://github.com/charmbracelet/vhs) : la commande 
 ## Les jetons
 Sans `-demo`, vigie lit deux jetons dans le dossier en mémoire du [coffre](https://github.com/PiotrGc/coffre) (`$XDG_RUNTIME_DIR/coffre/`, rempli par `coffre deverrouiller`). Ils ne passent jamais en argument ni en variable d'environnement, et n'apparaissent dans aucun message d'erreur.
 
-- **`grafana_vigie_jeton`** : le jeton d'un compte de service Grafana au rôle **Viewer** (il ne peut que lire). Dans Grafana : Administration → Comptes de service → `vigie`, rôle Viewer → créer un jeton (`glsa_…`, affiché une seule fois). Puis `coffre ajouter grafana_vigie_jeton` (`--remplacer` s'il existe déjà) et `coffre deverrouiller`.
+- **`grafana_vigie_jeton`** : le jeton d'un compte de service Grafana au rôle **Viewer** (il ne peut que lire). Rien à faire à la main : `scripts/creer-jeton-vigie.sh` du [homelab](https://github.com/PiotrGc/homelab) crée le compte et son jeton, et le range dans le coffre ; `demarrer.sh` le lance tout seul quand le jeton manque ou est refusé.
 - **`candidatures_vigie_jeton`** : le jeton que l'app Candidatures attend sur `GET /api/relances` (son option `-jeton-vigie`). `coffre generer candidatures_vigie_jeton` le tire au hasard (64 caractères, jamais affichés), et le homelab le donne à l'app.
 
-**Si le volume de Grafana est effacé** (certains vérificateurs du homelab le font exprès, pour tester un démarrage à neuf), le compte de service disparaît avec lui : vigie affiche « jeton refusé par Grafana (401) ». Il suffit de recréer le compte et son jeton comme ci-dessus.
+**Si le volume de Grafana est effacé** (certains vérificateurs du homelab le font exprès, pour tester un démarrage à neuf), le compte de service disparaît avec lui : vigie affiche « jeton refusé par Grafana (401) ». Le prochain `bash scripts/demarrer.sh` du homelab le voit et recrée le compte et son jeton.
