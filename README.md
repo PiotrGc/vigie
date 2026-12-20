@@ -27,7 +27,7 @@ flowchart LR
 - [x] **V0.2** : les vrais conteneurs, lus par une seule commande `docker ps` figée (sans shell, délai de 3 s, sortie limitée à 1 Mo)
 - [x] **V0.3** : les cibles et les chiffres de Prometheus, lus par l'API de Grafana derrière Caddy, avec le jeton d'un compte Viewer (aucun port nouveau)
 - [x] **V0.4** : les alertes en cours (avec leur sujet et leur heure de début) et le détail d'un panneau (Entrée, ↑ ↓, Échap)
-- [ ] **V0.5** : les relances du jour de l'app Candidatures
+- [x] **V0.5** : les relances du jour, lues dans l'app Candidatures (GET /api/relances, jeton du coffre) ; le jeton Grafana se recrée tout seul (homelab V1.10)
 - [x] **V0.6** : le thème clair de la DA, choisi selon le fond du terminal (`-theme auto`, par défaut) ou forcé (`-theme clair`, `-theme sombre`), contraste AA vérifié pour les deux
 - [ ] **V1.0** : le GIF, la CI et la release
 
